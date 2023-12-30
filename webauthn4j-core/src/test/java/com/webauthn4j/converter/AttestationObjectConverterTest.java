@@ -22,6 +22,7 @@ import com.webauthn4j.data.attestation.AttestationObject;
 import com.webauthn4j.data.attestation.authenticator.AuthenticatorData;
 import com.webauthn4j.data.attestation.statement.*;
 import com.webauthn4j.data.extension.authenticator.RegistrationExtensionAuthenticatorOutput;
+import com.webauthn4j.test.TestAttestationStatementUtil;
 import com.webauthn4j.test.TestDataUtil;
 import com.webauthn4j.util.Base64UrlUtil;
 import com.webauthn4j.util.HexUtil;
@@ -177,6 +178,21 @@ class AttestationObjectConverterTest {
 
         // Then
         assertThat(deserialized).isEqualTo(input);
+    }
+
+    @Test
+    void shouldRoundTripCompoundAttestationObject() {
+        CompoundAttestationStatement statement = new CompoundAttestationStatement(
+                TestAttestationStatementUtil.createFIDOU2FAttestationStatement(),
+                TestAttestationStatementUtil.createBasicPackedAttestationStatement());
+        AttestationObject input = new AttestationObject(TestDataUtil.createAuthenticatorData(), statement);
+
+        byte[] cbor = target.convertToBytes(input);
+        AttestationObject result = target.convert(cbor);
+
+        assertThat(result).isEqualTo(input);
+        assertThat(result.getAttestationStatement()).isInstanceOf(CompoundAttestationStatement.class);
+        result.getAttestationStatement().validate();
     }
 
     @Test

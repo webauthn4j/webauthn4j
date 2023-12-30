@@ -18,7 +18,9 @@ package com.webauthn4j.converter.jackson.deserializer.cbor;
 
 import com.webauthn4j.converter.util.ObjectConverter;
 import com.webauthn4j.data.attestation.statement.AttestationStatement;
+import com.webauthn4j.data.attestation.statement.CompoundAttestationStatement;
 import com.webauthn4j.data.attestation.statement.FIDOU2FAttestationStatement;
+import com.webauthn4j.data.attestation.statement.PackedAttestationStatement;
 import com.webauthn4j.test.TestAttestationStatementUtil;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.exc.MismatchedInputException;
@@ -72,5 +74,19 @@ class AttestationStatementDeserializerTest {
         // Then
         assertThatThrownBy(() -> cborMapper.readValue(input, FIDOU2FAttestationStatement.class))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void shouldDeserializeCompoundAttestationStatement() {
+        FIDOU2FAttestationStatement u2f = TestAttestationStatementUtil.createFIDOU2FAttestationStatement();
+        PackedAttestationStatement packed = TestAttestationStatementUtil.createBasicPackedAttestationStatement();
+        AttestationStatement source = new CompoundAttestationStatement(u2f, packed);
+        byte[] data = cborMapper.writeValueAsBytes(source);
+        AttestationStatement obj = cborMapper.readValue(data, CompoundAttestationStatement.class);
+
+        assertAll(
+                () -> assertThat(obj).isInstanceOf(CompoundAttestationStatement.class),
+                () -> assertThat(obj).isEqualTo(source)
+        );
     }
 }
