@@ -2,6 +2,9 @@ name: Pull Request Gate CI
 
 on: pull_request
 
+permissions:
+  contents: read
+
 env:
   JAVA_VERSION: 25
 

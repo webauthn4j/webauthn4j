@@ -3,6 +3,9 @@ name: Release
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   JAVA_VERSION: 25
 
@@ -10,7 +13,7 @@ jobs:
   build:
     name: Build
     permissions:
-      contents: write
+      contents: read
 
     runs-on: ubuntu-24.04
 
@@ -27,6 +30,7 @@ jobs:
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,7 +93,7 @@ jobs:
     name: Publish and Release
     needs: build
     permissions:
-      contents: write
+      contents: read
 
     runs-on: ubuntu-24.04
 
@@ -100,6 +104,7 @@ jobs:
         with:
           app-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
