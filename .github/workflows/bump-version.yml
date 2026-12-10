@@ -21,18 +21,10 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Generate GitHub App(webauthn4j-github-app-bot) Token
-        id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
-        with:
-          app-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
-          permission-contents: write
-
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
 
       - name: Set up JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -56,8 +48,73 @@ jobs:
           git add .
           git commit -m "Bump patch version"
 
-      - name: Push commit
+      - name: Create bundle
         run: |
+          git bundle create "${RUNNER_TEMP}/commit.bundle" "$(git rev-parse HEAD^)..HEAD"
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bump-version-commit
+          path: ${{ runner.temp }}/commit.bundle
+          if-no-files-found: error
+
+  # Push in a separate job so that the write token is never exposed to code executed by the Gradle build
+  push:
+    name: Push
+    needs: bump-version
+    permissions:
+      contents: read
+
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bump-version-commit
+          path: ${{ runner.temp }}
+
+      - name: Apply and verify commit
+        run: |
+          git fetch -q "${RUNNER_TEMP}/commit.bundle" HEAD
+          if [ "$(git rev-parse FETCH_HEAD^)" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::The bundle must contain exactly one commit on top of the checked out commit"
+            exit 1
+          fi
+          if [ "$(git diff --name-only HEAD FETCH_HEAD)" != "gradle.properties" ]; then
+            echo "::error::Unexpected files changed: $(git diff --name-only HEAD FETCH_HEAD | tr '\n' ' ')"
+            exit 1
+          fi
+          UNEXPECTED=$(git diff -U0 HEAD FETCH_HEAD | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' | grep -vE '^[-+](webAuthn4JVersion|isSnapshot)=' || true)
+          if [ -n "${UNEXPECTED}" ]; then
+            echo "::error::Unexpected changes in gradle.properties"
+            echo "${UNEXPECTED}"
+            exit 1
+          fi
+          git merge -q --ff-only FETCH_HEAD
+
+      - name: Generate GitHub App(webauthn4j-github-app-bot) Token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      - name: Push commit
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          git config user.name "webauthn4j-bot"
+          git config user.email  "info@webauthn4j.com"
           git fetch
           git rebase origin/master
-          git push
+          AUTH=$(printf 'x-access-token:%s' "${APP_TOKEN}" | base64 -w0)
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" push

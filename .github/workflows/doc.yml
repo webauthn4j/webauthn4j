@@ -14,18 +14,14 @@ jobs:
   build:
     name: Build
     permissions:
-      contents: write
+      contents: read
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Configure git
-        run: |
-          git submodule init
-          git submodule update
-          git config --local user.email "mail@ynojima.net"
-          git config --local user.name "ynojima"
+        with:
+          persist-credentials: false
       - name: Set up JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -36,13 +32,29 @@ jobs:
       - name: Build with Gradle
         run: |
           ./gradlew javadoc generateReferenceJA generateReferenceEN :integration-tests:fido-integration-bdd:check
-      - name: Commit & Push pages
+      - name: Assemble pages
         run: |
           rm -rf docs
           mv build/docs/asciidoc/html5 docs
           cp -r integration-tests/fido-integration-bdd/build/reports/bdd docs/bdd-report
-          git checkout --orphan gh-pages
-          git rm -rf --cached .
-          git add docs
-          git commit -m "Update docs"
-          git push origin gh-pages -f
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: docs
+          include-hidden-files: true
+
+  deploy:
+    name: Deploy
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

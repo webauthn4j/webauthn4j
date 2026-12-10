@@ -19,23 +19,14 @@ jobs:
 
     outputs:
       version: ${{ steps.version.outputs.version }}
-      commit-sha: ${{ steps.push-commit.outputs.sha }}
       jdk-version: ${{ steps.setup-java.outputs.version }}
       gradle-version: ${{ steps.gradle-version.outputs.version }}
 
     steps:
-      - name: Generate GitHub App(webauthn4j-github-app-bot) Token
-        id: app-token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
-        with:
-          app-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
-          permission-contents: write
-
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
 
       - name: Set up JDK ${{ env.JAVA_VERSION }}
         id: setup-java
@@ -80,24 +71,66 @@ jobs:
           git add .
           git commit --allow-empty -m "Release ${VERSION}"
 
-      - name: Push commit
-        id: push-commit
+      - name: Create bundle
         shell: bash
         run: |
-          git fetch
-          git rebase origin/master
-          git push
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git bundle create "${RUNNER_TEMP}/commit.bundle" "$(git rev-parse HEAD^)..HEAD"
 
-  publish:
-    name: Publish and Release
+      - name: Upload bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-commit
+          path: ${{ runner.temp }}/commit.bundle
+          if-no-files-found: error
+
+  # Push in a separate job so that the write token is never exposed to code executed by the Gradle build
+  push-commit:
+    name: Push Release Commit
     needs: build
     permissions:
       contents: read
 
     runs-on: ubuntu-24.04
 
+    outputs:
+      commit-sha: ${{ steps.push-commit.outputs.sha }}
+
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-commit
+          path: ${{ runner.temp }}
+
+      - name: Apply and verify commit
+        shell: bash
+        run: |
+          git fetch -q "${RUNNER_TEMP}/commit.bundle" HEAD
+          if [ "$(git rev-parse FETCH_HEAD^)" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::The bundle must contain exactly one commit on top of the checked out commit"
+            exit 1
+          fi
+          ALLOWED_FILES='^(gradle\.properties|README\.md|docs/src/reference/asciidoc/(en|ja)/(introduction|quick-start)\.adoc)$'
+          UNEXPECTED_FILES=$(git diff --name-only HEAD FETCH_HEAD | grep -vE "${ALLOWED_FILES}" || true)
+          if [ -n "${UNEXPECTED_FILES}" ]; then
+            echo "::error::Unexpected files changed"
+            echo "${UNEXPECTED_FILES}"
+            exit 1
+          fi
+          UNEXPECTED_LINES=$(git diff -U0 HEAD FETCH_HEAD | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ' | grep -vE '^[-+](isSnapshot=(true|false)|  <webauthn4j\.version>[^<]*</webauthn4j\.version>)$' || true)
+          if [ -n "${UNEXPECTED_LINES}" ]; then
+            echo "::error::Unexpected changes"
+            echo "${UNEXPECTED_LINES}"
+            exit 1
+          fi
+          git merge -q --ff-only FETCH_HEAD
+
       - name: Generate GitHub App(webauthn4j-github-app-bot) Token
         id: app-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
@@ -106,11 +139,34 @@ jobs:
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           permission-contents: write
 
+      - name: Push commit
+        id: push-commit
+        shell: bash
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          git config user.name "webauthn4j-bot"
+          git config user.email  "info@webauthn4j.com"
+          git fetch
+          git rebase origin/master
+          AUTH=$(printf 'x-access-token:%s' "${APP_TOKEN}" | base64 -w0)
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" push
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Publish
+    needs: [build, push-commit]
+    permissions:
+      contents: read
+
+    runs-on: ubuntu-24.04
+
+    steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.build.outputs.commit-sha }}
-          token: ${{ steps.app-token.outputs.token }}
+          ref: ${{ needs.push-commit.outputs.commit-sha }}
+          persist-credentials: false
 
       - name: Set up JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -128,14 +184,41 @@ jobs:
         run: |
           ./gradlew publishToCentralPortal
 
+  # Tag and create the release in a separate job so that the write token is never exposed to code executed by the Gradle build
+  release:
+    name: Tag and Release
+    needs: [build, push-commit, publish]
+    permissions:
+      contents: read
+
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.push-commit.outputs.commit-sha }}
+          persist-credentials: false
+
+      - name: Generate GitHub App(webauthn4j-github-app-bot) Token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+
       - name: Tag commit
         shell: bash
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           VERSION=${{ needs.build.outputs.version }}
           git config user.name "webauthn4j-bot"
           git config user.email  "info@webauthn4j.com"
           git tag "${VERSION}.RELEASE"
-          git push origin "${VERSION}.RELEASE"
+          AUTH=$(printf 'x-access-token:%s' "${APP_TOKEN}" | base64 -w0)
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" push origin "${VERSION}.RELEASE"
 
       - name: Create draft release
         env:
