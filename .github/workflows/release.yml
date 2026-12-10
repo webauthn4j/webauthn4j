@@ -3,6 +3,9 @@ name: Release
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   JAVA_VERSION: 25
 
@@ -10,7 +13,7 @@ jobs:
   build:
     name: Build
     permissions:
-      contents: write
+      contents: read
 
     runs-on: ubuntu-24.04
 
@@ -89,7 +92,7 @@ jobs:
     name: Publish and Release
     needs: build
     permissions:
-      contents: write
+      contents: read
 
     runs-on: ubuntu-24.04
 
