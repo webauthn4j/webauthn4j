@@ -14,18 +14,14 @@ jobs:
   build:
     name: Build
     permissions:
-      contents: write
+      contents: read
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Configure git
-        run: |
-          git submodule init
-          git submodule update
-          git config --local user.email "mail@ynojima.net"
-          git config --local user.name "ynojima"
+        with:
+          persist-credentials: false
       - name: Set up JDK ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -36,13 +32,42 @@ jobs:
       - name: Build with Gradle
         run: |
           ./gradlew javadoc generateReferenceJA generateReferenceEN :integration-tests:fido-integration-bdd:check
-      - name: Commit & Push pages
+      - name: Assemble pages
         run: |
           rm -rf docs
           mv build/docs/asciidoc/html5 docs
           cp -r integration-tests/fido-integration-bdd/build/reports/bdd docs/bdd-report
-          git checkout --orphan gh-pages
-          git rm -rf --cached .
+      - name: Upload pages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pages
+          path: docs
+          include-hidden-files: true
+          if-no-files-found: error
+
+  # Push to gh-pages in a separate job so that the write token is never exposed to code executed by the Gradle build
+  deploy:
+    name: Deploy
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Download pages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pages
+          path: docs
+      - name: Commit & Push pages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init -q -b gh-pages
+          git config --local user.email "mail@ynojima.net"
+          git config --local user.name "ynojima"
           git add docs
-          git commit -m "Update docs"
-          git push origin gh-pages -f
+          git commit -q -m "Update docs"
+          AUTH=$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 -w0)
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+            push -f "https://github.com/${GITHUB_REPOSITORY}.git" gh-pages
