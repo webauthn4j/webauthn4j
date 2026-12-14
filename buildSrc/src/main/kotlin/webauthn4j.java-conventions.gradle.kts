@@ -14,6 +14,10 @@ group = "com.webauthn4j"
 version = VersionUtils.getEffectiveVersion(isSnapshot, webAuthn4JVersion)
 
 repositories {
+    maven {
+        name = "GoogleMavenCentralMirror"
+        url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+    }
     mavenCentral()
 }
 
