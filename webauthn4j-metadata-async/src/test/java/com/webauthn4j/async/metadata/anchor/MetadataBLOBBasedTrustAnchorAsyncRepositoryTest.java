@@ -35,7 +35,8 @@ class MetadataBLOBBasedTrustAnchorAsyncRepositoryTest {
     @Test
     void find_by_attestationCertificateIdentifier_test() throws ExecutionException, InterruptedException {
         MetadataBLOBBasedTrustAnchorAsyncRepository target = createWithBlob("src/test/resources/integration/component/blob.jwt");
-        Set<TrustAnchor> trustAnchors = target.find(HexUtil.decode("2fea8f357c7a54a57f45cda72fafb34d1d449fd4")).toCompletableFuture().get();
+        // YubiKey 5Ci (U2F, FIDO_CERTIFIED_L1)
+        Set<TrustAnchor> trustAnchors = target.find(HexUtil.decode("bf7bcaa0d0c6187a8c6abbdd16a15640e7c7bde2")).toCompletableFuture().get();
         assertThat(trustAnchors).isNotEmpty();
     }
 

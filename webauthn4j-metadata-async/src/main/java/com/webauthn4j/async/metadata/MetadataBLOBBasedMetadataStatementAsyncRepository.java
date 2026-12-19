@@ -51,6 +51,7 @@ public class MetadataBLOBBasedMetadataStatementAsyncRepository implements Metada
                 .reduce(CompletableFuture.completedFuture(Stream.empty()), (a, b)-> a.thenCombine(b, Stream::concat))
                 .thenApply(entries -> entries
                         .filter(entry -> matchAttestationCertificateKeyIdentifier(entry, attestationCertificateKeyIdentifier))
+                        .filter(entry -> MetadataBLOBUtil.checkMetadataBLOBPayloadEntry(entry, notFidoCertifiedAllowed, selfAssertionSubmittedAllowed))
                         .map(MetadataBLOBPayloadEntry::getMetadataStatement)
                         .filter(MetadataStatementUtil::checkSurrogateMetadataStatementAttestationRootCertificate)
                         .collect(Collectors.toSet()));
