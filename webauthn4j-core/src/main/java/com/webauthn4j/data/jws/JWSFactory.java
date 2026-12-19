@@ -94,8 +94,8 @@ public class JWSFactory {
         String headerString = data[0];
         String payloadString = data[1];
         String signatureString = data[2];
-        JWSHeader header = objectConverter.getJsonMapper().readValue(new String(Base64UrlUtil.decode(headerString)), JWSHeader.class);
-        T payload = objectConverter.getJsonMapper().readValue(new String(Base64UrlUtil.decode(payloadString)), payloadType);
+        JWSHeader header = objectConverter.getJsonMapper().readValue(new String(Base64UrlUtil.decode(headerString), StandardCharsets.UTF_8), JWSHeader.class);
+        T payload = objectConverter.getJsonMapper().readValue(new String(Base64UrlUtil.decode(payloadString), StandardCharsets.UTF_8), payloadType);
         byte[] signature = Base64UrlUtil.decode(signatureString);
 
         AssertUtil.notNull(header, HEADER_MUST_NOT_BE_NULL);
