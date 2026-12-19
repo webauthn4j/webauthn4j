@@ -26,6 +26,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.*;
 import java.util.Collections;
@@ -71,13 +72,16 @@ public class FidoMDS3MetadataBLOBProvider extends CachingMetadataBLOBProvider{
 
     @Override
     protected @NotNull MetadataBLOB doProvide() {
+        HttpClient.Response response = httpClient.fetch(blobEndpoint);
         String responseBody;
-        try {
-            InputStream inputStream = httpClient.fetch(blobEndpoint).getBody();
-            byte[] bytes = inputStream.readAllBytes();
-            responseBody = new String(bytes, StandardCharsets.UTF_8);
+        try (InputStream inputStream = response.getBody()) {
+            int status = response.getStatusCode();
+            if (status != HttpURLConnection.HTTP_OK) {
+                throw new MDSException("failed to fetch " + blobEndpoint + ": HTTP " + status);
+            }
+            responseBody = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new MDSException("Failed to parse response as String", e);
+            throw new MDSException("Failed to read HTTP response body from " + blobEndpoint, e);
         }
 
         MetadataBLOB metadataBLOB = metadataBLOBFactory.parse(responseBody);

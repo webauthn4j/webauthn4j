@@ -23,10 +23,10 @@ import com.webauthn4j.util.CertificateUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -34,9 +34,12 @@ import java.security.cert.TrustAnchor;
 import java.security.cert.X509Certificate;
 import java.util.Collections;
 
+import static java.net.HttpURLConnection.HTTP_OK;
+import static java.net.HttpURLConnection.HTTP_UNAVAILABLE;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 class FidoMDS3MetadataBLOBProviderTest {
     private final X509Certificate rootCertificate = CertificateUtil.generateX509Certificate(Base64Util.decode(
@@ -60,6 +63,21 @@ class FidoMDS3MetadataBLOBProviderTest {
                     "Mx86OyXShkDOOyyGeMlhLxS67ttVb9+E7gUJTb0o2HLO02JQZR7rkpeDMdmztcpH" +
                     "WD9f"));
 
+    @Test
+    void provide_throws_MDSException_when_http_status_is_not_ok() throws IOException {
+        InputStream body = mock(InputStream.class);
+        HttpClient httpClient = uri -> new HttpClient.Response(HTTP_UNAVAILABLE, body);
+        FidoMDS3MetadataBLOBProvider target = new FidoMDS3MetadataBLOBProvider(
+                new ObjectConverter(), FidoMDS3MetadataBLOBProvider.DEFAULT_BLOB_ENDPOINT, httpClient, Collections.emptySet());
+
+        assertThatThrownBy(target::provide)
+                .isInstanceOf(MDSException.class)
+                .hasMessageContaining("HTTP 503");
+
+        verify(body, never()).readAllBytes();
+        verify(body).close();
+    }
+
     @Nested
     class when_expired_blob_jwt{
 
@@ -67,10 +85,9 @@ class FidoMDS3MetadataBLOBProviderTest {
 
         @BeforeEach
         void setup() throws IOException, URISyntaxException {
-            HttpClient httpClient = mock(HttpClient.class, Mockito.RETURNS_DEEP_STUBS);
             Path blobJwtPath = Paths.get(ClassLoader.getSystemResource("integration/component/blob.jwt").toURI()); //expired blob
             FileInputStream inputStream = new FileInputStream(blobJwtPath.toFile());
-            when(httpClient.fetch(FidoMDS3MetadataBLOBProvider.DEFAULT_BLOB_ENDPOINT).getBody()).thenReturn(inputStream);
+            HttpClient httpClient = uri -> new HttpClient.Response(HTTP_OK, inputStream);
             target = new FidoMDS3MetadataBLOBProvider(new ObjectConverter(), FidoMDS3MetadataBLOBProvider.DEFAULT_BLOB_ENDPOINT, httpClient, Collections.singleton(new TrustAnchor(rootCertificate, null)));
         }
 
