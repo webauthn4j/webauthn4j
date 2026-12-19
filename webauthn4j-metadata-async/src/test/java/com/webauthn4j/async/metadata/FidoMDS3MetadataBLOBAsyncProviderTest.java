@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.cert.X509Certificate;
 import java.security.cert.TrustAnchor;
 import java.util.Collections;
@@ -54,6 +56,17 @@ class FidoMDS3MetadataBLOBAsyncProviderTest {
                 .hasCauseInstanceOf(MDSException.class)
                 .hasRootCauseMessage("response interrupted");
 
+        verify(body).close();
+    }
+
+    @Test
+    void provide_parses_and_closes_http_ok_response_test() throws IOException {
+        InputStream body = mock(InputStream.class);
+        when(body.readAllBytes()).thenReturn(Files.readAllBytes(Path.of("src/test/resources/integration/component/blob.jwt")));
+        FidoMDS3MetadataBLOBAsyncProvider target = createProvider(HTTP_OK, body);
+        target.setCertPathAsyncValidator(context -> CompletableFuture.completedFuture(null));
+
+        assertThat(target.provide().toCompletableFuture().join().getPayload().getNo()).isEqualTo(9);
         verify(body).close();
     }
 
