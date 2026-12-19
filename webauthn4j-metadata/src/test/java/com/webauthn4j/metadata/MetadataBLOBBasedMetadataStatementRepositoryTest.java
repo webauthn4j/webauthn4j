@@ -17,7 +17,13 @@
 package com.webauthn4j.metadata;
 
 import com.webauthn4j.converter.util.ObjectConverter;
+import com.webauthn4j.data.AuthenticatorAttestationType;
 import com.webauthn4j.data.attestation.authenticator.AAGUID;
+import com.webauthn4j.metadata.data.MetadataBLOB;
+import com.webauthn4j.metadata.data.MetadataBLOBPayloadEntry;
+import com.webauthn4j.metadata.data.statement.MetadataStatement;
+import com.webauthn4j.metadata.data.toc.AuthenticatorStatus;
+import com.webauthn4j.metadata.data.toc.StatusReport;
 import com.webauthn4j.util.HexUtil;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,8 +32,12 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class MetadataBLOBBasedMetadataStatementRepositoryTest {
 
@@ -47,13 +57,40 @@ class MetadataBLOBBasedMetadataStatementRepositoryTest {
 
     @Test
     void find_by_attestationCertificateKeyIdentifier_test() throws IOException {
-        byte[] attestationCertificateKeyIdentifier = HexUtil.decode("1434d2f277fe479c35ddf6aa4d08a07cbce99dd7");
+        // YubiKey 5Ci (U2F, FIDO_CERTIFIED_L1)
+        byte[] attestationCertificateKeyIdentifier = HexUtil.decode("bf7bcaa0d0c6187a8c6abbdd16a15640e7c7bde2");
         Path blobPath = new File("src/test/resources/integration/component/blob.jwt").toPath();
         Path dstPath = tempDir.resolve("blob.jwt");
         Files.copy(blobPath, dstPath);
         LocalFileMetadataBLOBProvider metadataBLOBProvider = new LocalFileMetadataBLOBProvider(new ObjectConverter(), dstPath);
         MetadataBLOBBasedMetadataStatementRepository target = new MetadataBLOBBasedMetadataStatementRepository(metadataBLOBProvider);
         assertThat(target.find(attestationCertificateKeyIdentifier)).hasSize(1);
+    }
+
+    @Test
+    void find_by_attestationCertificateKeyIdentifier_applies_status_reports_test() {
+        String identifier = "0123456789abcdef0123456789abcdef01234567";
+        byte[] attestationCertificateKeyIdentifier = HexUtil.decode(identifier);
+        MetadataStatement statement = mock(MetadataStatement.class);
+        when(statement.getAttestationCertificateKeyIdentifiers()).thenReturn(List.of(identifier));
+        when(statement.getAttestationTypes()).thenReturn(List.of(AuthenticatorAttestationType.BASIC_FULL));
+
+        StatusReport statusReport = mock(StatusReport.class);
+        MetadataBLOBPayloadEntry entry = mock(MetadataBLOBPayloadEntry.class);
+        when(entry.getMetadataStatement()).thenReturn(statement);
+        when(entry.getStatusReports()).thenReturn(List.of(statusReport));
+        MetadataBLOB metadataBLOB = mock(MetadataBLOB.class, RETURNS_DEEP_STUBS);
+        when(metadataBLOB.getPayload().getEntries()).thenReturn(List.of(entry));
+        MetadataBLOBBasedMetadataStatementRepository target = new MetadataBLOBBasedMetadataStatementRepository(() -> metadataBLOB);
+
+        when(statusReport.getStatus()).thenReturn(AuthenticatorStatus.FIDO_CERTIFIED_L1);
+        assertThat(target.find(attestationCertificateKeyIdentifier)).containsExactly(statement);
+        when(statusReport.getStatus()).thenReturn(AuthenticatorStatus.NOT_FIDO_CERTIFIED);
+        assertThat(target.find(attestationCertificateKeyIdentifier)).isEmpty();
+        when(statusReport.getStatus()).thenReturn(AuthenticatorStatus.REVOKED);
+        assertThat(target.find(attestationCertificateKeyIdentifier)).isEmpty();
+        when(statusReport.getStatus()).thenReturn(AuthenticatorStatus.ATTESTATION_KEY_COMPROMISE);
+        assertThat(target.find(attestationCertificateKeyIdentifier)).isEmpty();
     }
 
     @Test
