@@ -44,7 +44,8 @@ public class SimpleHttpClient implements HttpClient {
                 InputStream inputStream = urlConnection.getInputStream();
                 return new Response(status, inputStream);
             }
-            throw new MDSException("failed to fetch " + url);
+            urlConnection.disconnect();
+            throw new MDSException("failed to fetch " + url + ": HTTP " + status);
         } catch (IOException e) {
             throw new MDSException("failed to fetch " + url, e);
         }

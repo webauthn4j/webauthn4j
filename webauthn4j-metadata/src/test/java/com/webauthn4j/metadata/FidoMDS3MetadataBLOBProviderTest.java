@@ -16,6 +16,7 @@
 
 package com.webauthn4j.metadata;
 
+import com.sun.net.httpserver.HttpServer;
 import com.webauthn4j.converter.util.ObjectConverter;
 import com.webauthn4j.metadata.exception.MDSException;
 import com.webauthn4j.util.Base64Util;
@@ -23,10 +24,11 @@ import com.webauthn4j.util.CertificateUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -34,8 +36,12 @@ import java.security.cert.TrustAnchor;
 import java.security.cert.X509Certificate;
 import java.util.Collections;
 
+import static java.net.HttpURLConnection.HTTP_OK;
+import static java.net.HttpURLConnection.HTTP_UNAVAILABLE;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class FidoMDS3MetadataBLOBProviderTest {
@@ -60,6 +66,58 @@ class FidoMDS3MetadataBLOBProviderTest {
                     "Mx86OyXShkDOOyyGeMlhLxS67ttVb9+E7gUJTb0o2HLO02JQZR7rkpeDMdmztcpH" +
                     "WD9f"));
 
+    @Test
+    void provide_throws_MDSException_when_http_status_is_not_ok() throws IOException {
+        InputStream body = mock(InputStream.class);
+        HttpClient httpClient = uri -> new HttpClient.Response(HTTP_UNAVAILABLE, body);
+        FidoMDS3MetadataBLOBProvider target = new FidoMDS3MetadataBLOBProvider(
+                new ObjectConverter(), FidoMDS3MetadataBLOBProvider.DEFAULT_BLOB_ENDPOINT, httpClient, Collections.emptySet());
+
+        assertThatThrownBy(target::provide)
+                .isInstanceOf(MDSException.class)
+                .hasMessageContaining("HTTP 503");
+
+        verify(body, never()).readAllBytes();
+        verify(body).close();
+    }
+
+    @Test
+    void provide_throws_MDSException_when_default_client_receives_http_error() throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        try {
+            server.createContext("/", exchange -> {
+                exchange.sendResponseHeaders(HTTP_UNAVAILABLE, -1);
+                exchange.close();
+            });
+            server.start();
+            String endpoint = "http://127.0.0.1:" + server.getAddress().getPort() + "/";
+            FidoMDS3MetadataBLOBProvider target = new FidoMDS3MetadataBLOBProvider(
+                    new ObjectConverter(), endpoint, Collections.emptySet());
+
+            assertThatThrownBy(target::provide)
+                    .isInstanceOf(MDSException.class)
+                    .hasMessageContaining("HTTP 503");
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void provide_throws_MDSException_when_response_body_cannot_be_read() throws IOException {
+        InputStream body = mock(InputStream.class);
+        IOException failure = new IOException("response interrupted");
+        when(body.readAllBytes()).thenThrow(failure);
+        HttpClient httpClient = uri -> new HttpClient.Response(HTTP_OK, body);
+        FidoMDS3MetadataBLOBProvider target = new FidoMDS3MetadataBLOBProvider(
+                new ObjectConverter(), FidoMDS3MetadataBLOBProvider.DEFAULT_BLOB_ENDPOINT, httpClient, Collections.emptySet());
+
+        assertThatThrownBy(target::provide)
+                .isInstanceOf(MDSException.class)
+                .hasCause(failure);
+
+        verify(body).close();
+    }
+
     @Nested
     class when_expired_blob_jwt{
 
@@ -67,10 +125,9 @@ class FidoMDS3MetadataBLOBProviderTest {
 
         @BeforeEach
         void setup() throws IOException, URISyntaxException {
-            HttpClient httpClient = mock(HttpClient.class, Mockito.RETURNS_DEEP_STUBS);
             Path blobJwtPath = Paths.get(ClassLoader.getSystemResource("integration/component/blob.jwt").toURI()); //expired blob
             FileInputStream inputStream = new FileInputStream(blobJwtPath.toFile());
-            when(httpClient.fetch(FidoMDS3MetadataBLOBProvider.DEFAULT_BLOB_ENDPOINT).getBody()).thenReturn(inputStream);
+            HttpClient httpClient = uri -> new HttpClient.Response(HTTP_OK, inputStream);
             target = new FidoMDS3MetadataBLOBProvider(new ObjectConverter(), FidoMDS3MetadataBLOBProvider.DEFAULT_BLOB_ENDPOINT, httpClient, Collections.singleton(new TrustAnchor(rootCertificate, null)));
         }
 

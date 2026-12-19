@@ -18,6 +18,7 @@ package com.webauthn4j.async.metadata;
 
 import com.webauthn4j.converter.util.ObjectConverter;
 import com.webauthn4j.metadata.CertPathCheckContext;
+import com.webauthn4j.metadata.HttpClient;
 import com.webauthn4j.metadata.data.MetadataBLOB;
 import com.webauthn4j.metadata.data.MetadataBLOBFactory;
 import com.webauthn4j.metadata.exception.CertPathCheckException;
@@ -27,7 +28,8 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
+import java.net.HttpURLConnection;
+import java.nio.charset.StandardCharsets;
 import java.security.cert.CertPath;
 import java.security.cert.TrustAnchor;
 import java.security.cert.X509Certificate;
@@ -90,7 +92,7 @@ public class FidoMDS3MetadataBLOBAsyncProvider extends CachingMetadataBLOBAsyncP
     @Override
     protected @NotNull CompletionStage<MetadataBLOB> doProvide() {
         return httpClient.fetch(blobEndpoint).thenApply(response -> {
-            String body = readAsString(response.getBody());
+            String body = readAsString(response);
             return metadataBLOBFactory.parse(body);
         }).thenCompose(metadataBLOB -> {
             if(!metadataBLOB.isValidSignature()){
@@ -100,11 +102,15 @@ public class FidoMDS3MetadataBLOBAsyncProvider extends CachingMetadataBLOBAsyncP
         });
     }
 
-    private static @NotNull String readAsString(InputStream responseBody) {
-        try {
-            return new String(responseBody.readAllBytes());
+    private @NotNull String readAsString(HttpClient.Response response) {
+        try (InputStream inputStream = response.getBody()) {
+            int status = response.getStatusCode();
+            if (status != HttpURLConnection.HTTP_OK) {
+                throw new MDSException("failed to fetch " + blobEndpoint + ": HTTP " + status);
+            }
+            return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            throw new MDSException("Failed to read HTTP response body from " + blobEndpoint, e);
         }
     }
 
