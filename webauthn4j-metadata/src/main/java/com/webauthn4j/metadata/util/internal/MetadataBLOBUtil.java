@@ -28,6 +28,10 @@ public class MetadataBLOBUtil {
                 case FIDO_CERTIFIED_L2_PLUS:
                 case FIDO_CERTIFIED_L3:
                 case FIDO_CERTIFIED_L3_PLUS:
+                case FIPS140_CERTIFIED_L1:
+                case FIPS140_CERTIFIED_L2:
+                case FIPS140_CERTIFIED_L3:
+                case FIPS140_CERTIFIED_L4:
                     break;
                 case NOT_FIDO_CERTIFIED:
                     if (notFidoCertifiedAllowed) {
