@@ -67,6 +67,7 @@ public class WebAuthnCBORModule extends SimpleModule {
         this.addSerializer(new AndroidSafetyNetAttestationStatementSerializer());
         this.addSerializer(new AppleAnonymousAttestationStatementSerializer());
         this.addSerializer(new NoneAttestationStatementSerializer());
+        this.addSerializer(new CompoundAttestationStatementItemSerializer());
         this.addSerializer(new AttestedCredentialDataSerializer(objectConverter));
         this.addDeserializer(AttestedCredentialData.class, new AttestedCredentialDataDeserializer(objectConverter));
         this.addSerializer(new AuthenticatorDataSerializer(objectConverter));
@@ -108,6 +109,7 @@ public class WebAuthnCBORModule extends SimpleModule {
         this.registerSubtypes(new NamedType(TPMAttestationStatement.class, TPMAttestationStatement.FORMAT));
         this.registerSubtypes(new NamedType(AppleAnonymousAttestationStatement.class, AppleAnonymousAttestationStatement.FORMAT));
         this.registerSubtypes(new NamedType(NoneAttestationStatement.class, NoneAttestationStatement.FORMAT));
+        this.registerSubtypes(new NamedType(CompoundAttestationStatement.class, CompoundAttestationStatement.FORMAT));
 
         // Authenticator extension output deserializers
         this.addDeserializer(UserVerificationMethodExtensionAuthenticatorOutput.class, new UserVerificationMethodExtensionAuthenticatorOutputDeserializer());

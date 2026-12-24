@@ -1,0 +1,72 @@
+package com.webauthn4j.data.attestation.statement;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonTypeName;
+import com.webauthn4j.util.AssertUtil;
+import com.webauthn4j.verifier.exception.ConstraintViolationException;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+@JsonIgnoreProperties(value = "format")
+@JsonTypeName(CompoundAttestationStatement.FORMAT)
+public class CompoundAttestationStatement extends AbstractList<CompoundAttestationStatementItem> implements AttestationStatement {
+
+    private static final String ATTSTMT_MUST_NOT_BE_NULL = "attStmt must not be null";
+
+    public static final String FORMAT = "compound";
+
+    private final List<CompoundAttestationStatementItem> attStmt;
+
+
+    public CompoundAttestationStatement(@NotNull CompoundAttestationStatementItem... attStmt) {
+        AssertUtil.notNull(attStmt, ATTSTMT_MUST_NOT_BE_NULL);
+        this.attStmt = Arrays.stream(attStmt).collect(Collectors.toList());
+    }
+
+    @JsonCreator
+    public CompoundAttestationStatement(@NotNull List<CompoundAttestationStatementItem> attStmt) {
+        AssertUtil.notNull(attStmt, ATTSTMT_MUST_NOT_BE_NULL);
+        this.attStmt = new ArrayList<>(attStmt);
+    }
+
+    public CompoundAttestationStatement(@NotNull AttestationStatement... attStmt){
+        AssertUtil.notNull(attStmt, ATTSTMT_MUST_NOT_BE_NULL);
+        this.attStmt = Arrays.stream(attStmt).map(CompoundAttestationStatementItem::new).collect(Collectors.toList());
+    }
+
+    @Override
+    public CompoundAttestationStatementItem get(int index) {
+        return attStmt.get(index);
+    }
+
+    @Override
+    public int size() {
+        return attStmt.size();
+    }
+
+    @Override
+    public @NotNull String getFormat() {
+        return FORMAT;
+    }
+
+    @Override
+    public void validate() {
+        if (attStmt.size() < 2) {
+            throw new ConstraintViolationException("attStmt must have at least 2 items.");
+        }
+        attStmt.forEach(item ->{
+            if(FORMAT.equals(item.getFormat())){
+                throw new ConstraintViolationException("attStmt must not contain compound attestation statement.");
+            }
+            item.getAttestationStatement().validate();
+        });
+    }
+
+    @Override
+    public String toString() {
+        return attStmt.toString();
+    }
+}
