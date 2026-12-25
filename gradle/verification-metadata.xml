@@ -92,6 +92,7 @@
          <trusted-key id="28118C070CB22A0175A2E8D43D12CA2AC19F3181">
             <trusting group="^com[.]fasterxml($|([.].*))" regex="true" />
             <trusting group="^tools[.]jackson($|([.].*))" regex="true" />
+            <trusting group="org.codehaus.woodstox" name="stax2-api" version="4.3.2" />
          </trusted-key>
          <trusted-key id="28417C95E8906D108392822354A43F3254868410" group="org.apache.artemis" />
          <trusted-key id="2B34821418CF19CF1F2A8352953E02E4F573B46F" group="jakarta.platform" />
@@ -105,7 +106,10 @@
          </trusted-key>
          <trusted-key id="2DDF907434310592A49BC0C98F303857EBF3ADD5" group="jakarta.json" name="jakarta.json-api" />
          <trusted-key id="2E3A1AFFE42B5F53AF19F780BCF4173966770193" group="org.jetbrains" name="annotations" />
-         <trusted-key id="2FC53E6B1F681184F4CCD637F5C81DE10A0B8ECC" group="org.yaml" name="snakeyaml" />
+         <trusted-key id="2FC53E6B1F681184F4CCD637F5C81DE10A0B8ECC">
+            <trusting group="org.snakeyaml" name="snakeyaml-engine" version="3.1.1" />
+            <trusting group="org.yaml" name="snakeyaml" />
+         </trusted-key>
          <trusted-key id="300A0F1D016C0CAD2621B72446D0C893FBBC0BEC" group="io.vertx" />
          <trusted-key id="32118CF76C9EC5D918E54967CA80D1F0EB6CA4BA" group="org.codehaus.plexus" />
          <trusted-key id="33F0D7AE129514007CDF67DE9F9358A769793D09" group="io.vertx" />
@@ -185,6 +189,7 @@
             <trusting group="org.rnorth.duct-tape" />
          </trusted-key>
          <trusted-key id="88BE34F94BDB2B5357044E2E3A387D43964143E3">
+            <trusting group="org.apache.maven" name="maven-model" version="3.10.0" />
             <trusting group="org.apache.maven.resolver" />
             <trusting group="org.eclipse.sisu" />
          </trusted-key>
@@ -226,6 +231,7 @@
          <trusted-key id="D6419D202DFA86A9210F5F04A6D79C503F80535D" group="com.webauthn4j" />
          <trusted-key id="CC57399D74CD7E4768ED6FA4CA62973FBF0451C0" group="com.vaadin.external.google" name="android-json" />
          <trusted-key id="CF6FCDD747FD9C32304B180B58BD11D32974088F" group="com.h2database" name="h2" />
+         <trusted-key id="D09CCACA34B6BCB1A98068DD739D53C0A4CF0287" group="com.h2database" name="h2" version="2.5.252" />
          <trusted-key id="D1436C0DBACEA48702AF97C363F1DD7753B8B315" group="^org[.]sonarsource($|([.].*))" regex="true" />
          <trusted-key id="D421D1DF4570BFB13E485D0BF95ADD0A28D2F139" group="org.projectlombok" name="lombok" />
          <trusted-key id="D477D51812E692011DB11E66A6EA2E2BF22E0543" group="io.github.java-diff-utils" />
@@ -247,6 +253,11 @@
             <trusting group="org.webjars" name="jquery" />
          </trusted-key>
          <trusted-key id="EE0CA873074092F806F59B65D364ABAA39A47320" group="com.google.errorprone" />
+         <!-- Jakarta CDI 5.0 moved to jakarta.cdi and uses the CDI key certified by Eclipse Webmaster. -->
+         <trusted-key id="EF4EBD1E8C1EFE3930F02E0E9DEAF87ECF13293E">
+            <trusting group="jakarta.cdi" name="jakarta.cdi-api" version="5.0.0" />
+            <trusting group="jakarta.cdi" name="jakarta.cdi-lang-model-api" version="5.0.0" />
+         </trusted-key>
          <trusted-key id="F254B35617DC255D9344BCFA873A8E86B4372146" group="^org[.]eclipse[.]jetty($|([.].*))" regex="true" />
          <trusted-key id="F3D15B8FF9902805DE4BE6B18DC6F3D0ABDBD017" group="org.codehaus.plexus" name="plexus-sec-dispatcher" />
          <trusted-key id="F3FF33E96F18AA62DD580F9651FBF517CE6D6B80">

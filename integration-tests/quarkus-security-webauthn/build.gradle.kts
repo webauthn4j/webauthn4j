@@ -3,6 +3,19 @@ plugins {
     alias(libs.plugins.quarkus)
 }
 
+java {
+    // Quarkus 4 requires Java 21, including when the library is tested on Java 17.
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+
+    val minimumToolchain = JavaLanguageVersion.of(21)
+    val buildToolchain = toolchain.languageVersion.orNull
+        ?: JavaLanguageVersion.of(JavaVersion.current().majorVersion)
+    if (buildToolchain < minimumToolchain) {
+        toolchain.languageVersion.set(minimumToolchain)
+    }
+}
+
 dependencies {
     implementation(platform(libs.quarkus.bom))
     
