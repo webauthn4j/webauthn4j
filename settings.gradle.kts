@@ -42,7 +42,10 @@ include("webauthn4j-test")
 include("webauthn4j-util")
 include("integration-tests:spring-security-passkeys")
 include("integration-tests:webauthn4j-spring-security")
-include("integration-tests:quarkus-security-webauthn")
+// Loading the Quarkus 4 Gradle plugin requires a Java 21 or newer Gradle JVM.
+if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
+    include("integration-tests:quarkus-security-webauthn")
+}
 include("integration-tests:fido-mds-integration")
 include("integration-tests:fido-integration-bdd")
 
