@@ -44,6 +44,7 @@ jobs:
       contents: read
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - java_version: 17
@@ -56,6 +57,7 @@ jobs:
             os: windows-latest
           - java_version: 25
             os: macos-latest
+            java_distribution: zulu
 
     steps:
       - name: Checkout
@@ -64,7 +66,7 @@ jobs:
       - name: Set up JDK ${{ matrix.java_version }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
-          distribution: 'temurin'
+          distribution: ${{ matrix.java_distribution || 'temurin' }}
           java-version: ${{ matrix.java_version }}
           cache: 'gradle'
 
